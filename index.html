@@ -48,6 +48,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:9px;borde
 .portal-card label{font-size:12px;color:#64748b}.portal-card strong{display:block;font-size:24px;margin-top:8px;color:#142b45}
 .portal-table{background:white;border:1px solid #e2e8f0;border-radius:13px;padding:18px;overflow:auto}
 .logout-btn{border:1px solid #ffffff66;background:#ffffff12;color:white;border-radius:8px;padding:8px 12px;cursor:pointer}
+.upload-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.upload-box{border:1px dashed #94a3b8;border-radius:10px;padding:14px;background:#f8fafc}.upload-box input{margin-top:8px}.doc-row{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #e2e8f0}.doc-meta{font-size:11px;color:#64748b}.doc-actions{display:flex;gap:8px;align-items:center}@media(max-width:760px){.upload-grid{grid-template-columns:1fr}}
 .top-logout{border:1px solid #ffffff55;background:#ffffff15;color:#fff;border-radius:8px;padding:7px 11px;cursor:pointer}
 @media(max-width:760px){.login-wrap{grid-template-columns:1fr}.login-brand{padding:30px;min-height:260px}.login-brand h1{font-size:26px}.login-panel{padding:30px 24px}.login-points{display:none}.portal-grid{grid-template-columns:1fr}}
 
@@ -117,7 +118,24 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:9px;borde
           <tr><td>AL-MX-26003</td><td>空运</td><td>HKG</td><td>GDL</td><td><span class="tag green">已完成（演示）</span></td></tr>
         </tbody>
       </table>
-      <p class="small" style="margin-bottom:0">正式版本将支持在线查看报价单、上传货物资料、订单轨迹、账单及付款状态。</p>
+      <p class="small" style="margin-bottom:0">选择订单后，可在下方上传该订单的商业发票和装箱单。</p>
+    </div>
+    <div class="portal-table" style="margin-top:16px">
+      <h2 style="margin-top:0">订单资料上传 / Order Documents</h2>
+      <div class="notice warn">当前为界面演示：文件只在本浏览器临时读取，不会传到服务器，也不会让员工在其他设备看到。请勿上传真实商业文件。</div>
+      <div class="field" style="max-width:420px;margin:12px 0">
+        <label for="docOrder">选择订单 / Select Order</label>
+        <select id="docOrder" onchange="renderOrderDocs()">
+          <option value="AL-MX-26001">AL-MX-26001 · CAN → MEX</option>
+          <option value="AL-MX-26002">AL-MX-26002 · SZX → NLU</option>
+          <option value="AL-MX-26003">AL-MX-26003 · HKG → GDL</option>
+        </select>
+      </div>
+      <div class="upload-grid">
+        <div class="upload-box"><b>商业发票 / Commercial Invoice</b><div class="doc-meta">PDF、XLS、XLSX、JPG、PNG</div><input type="file" id="invoiceFiles" accept=".pdf,.xls,.xlsx,.jpg,.jpeg,.png" multiple><button class="primary" style="margin-top:9px" onclick="addOrderDocs('invoice')">添加发票文件</button></div>
+        <div class="upload-box"><b>装箱单 / Packing List</b><div class="doc-meta">PDF、XLS、XLSX、JPG、PNG</div><input type="file" id="packingFiles" accept=".pdf,.xls,.xlsx,.jpg,.jpeg,.png" multiple><button class="primary" style="margin-top:9px" onclick="addOrderDocs('packing')">添加装箱单</button></div>
+      </div>
+      <h3 style="margin:20px 0 6px">本订单已选择的文件</h3><div id="orderDocsList"><span class="small">尚未选择文件。</span></div>
     </div>
   </div>
 </div>
@@ -231,6 +249,30 @@ const TRIAL_USERS = {
   sales:{password:"Airlink2026!",name:"销售人员",role:"Sales",kind:"staff"},
   client:{password:"Airlink2026!",name:"客户试用账号",role:"Client",kind:"client"}
 };
+const demoOrderDocs={};
+function addOrderDocs(kind){
+  const order=document.getElementById("docOrder").value;
+  const input=document.getElementById(kind==="invoice"?"invoiceFiles":"packingFiles");
+  const files=Array.from(input.files||[]);
+  if(!files.length){alert("请先选择文件。");return;}
+  const allowed=["pdf","xls","xlsx","jpg","jpeg","png"];
+  const bad=files.find(f=>!allowed.includes((f.name.split(".").pop()||"").toLowerCase()));
+  if(bad){alert("文件格式不支持："+bad.name);return;}
+  if(!demoOrderDocs[order])demoOrderDocs[order]=[];
+  files.forEach(f=>demoOrderDocs[order].push({name:f.name,size:f.size,kind,added:new Date().toLocaleString()}));
+  input.value="";renderOrderDocs();
+  alert("已加入本次演示的文件列表。注意：文件尚未上传到服务器。");
+}
+function renderOrderDocs(){
+  const order=document.getElementById("docOrder").value;
+  const list=document.getElementById("orderDocsList");
+  const docs=demoOrderDocs[order]||[];
+  if(!docs.length){list.innerHTML='<span class="small">尚未选择文件。</span>';return;}
+  list.innerHTML=docs.map((d,i)=>`<div class="doc-row"><div><b>${escapeHtml(d.name)}</b><div class="doc-meta">${d.kind==="invoice"?"商业发票":"装箱单"} · ${(d.size/1024).toFixed(1)} KB · ${escapeHtml(d.added)}</div></div><span class="tag amber">本地演示</span><button class="danger" onclick="removeOrderDoc('${order}',${i})">移除</button></div>`).join("");
+}
+function escapeHtml(v){return String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function removeOrderDoc(order,index){demoOrderDocs[order].splice(index,1);renderOrderDocs();}
+
 function applyTrialRole(username,user){
   const roleText=document.getElementById("roleText");
   roleText.textContent="已登录："+user.name+"（试用）";
